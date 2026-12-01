@@ -181,13 +181,8 @@ export const load: PageServerLoad = async ({ params, parent }) => {
 		}
 	})();
 
-	// The time the author had when they shipped. Flag counts say what
-	// Hindsight's fraud checks suspect, so they're limited to those who can see
-	// heartbeats.
-	const hindsightData = loadHindsightSection(project, {
-		withFlags: membership.canViewHeartbeats,
-		until: pendingShip?.submittedAt
-	});
+	// The time the author had when they shipped.
+	const hindsightData = loadHindsightSection(project, { until: pendingShip?.submittedAt });
 
 	const airtableData = (async () => {
 		try {

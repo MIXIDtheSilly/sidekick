@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { createLogger } from '../logger.js';
 import type { Project } from '../protocol/types.js';
 import type {
-	HindsightFlagCounts,
 	HindsightSection,
 	HindsightTime,
 	HindsightTimeReport
@@ -43,7 +42,6 @@ export function readsHindsight(project: Project): boolean {
 // ---------------------------------------------------------------------------
 
 const count = z.number().int().nonnegative();
-const percent = z.number().min(0).max(100).nullable();
 
 const timeFigures = {
 	hands_on_s: count,
@@ -65,32 +63,17 @@ const timeReportSchema = z
 	.object({
 		user_id: z.string(),
 		held: z.boolean(),
-		total: z.object({
-			...timeFigures,
-			code_by_you_pct: percent,
-			ai_code_kept: z.object({ pct: percent }),
-			commits: count
-		}),
+		total: z.object(timeFigures),
 		projects: z.array(z.object({ name: z.string(), found: z.boolean(), ...timeFigures }))
 	})
 	.transform(
 		(r): HindsightTimeReport => ({
 			userId: r.user_id,
 			held: r.held,
-			total: {
-				...toTime(r.total),
-				codeByYouPct: r.total.code_by_you_pct,
-				aiCodeKeptPct: r.total.ai_code_kept.pct,
-				commits: r.total.commits
-			},
+			total: toTime(r.total),
 			projects: r.projects.map((p) => ({ name: p.name, found: p.found, ...toTime(p) }))
 		})
 	);
-
-const flagsSchema = z.object({
-	open: z.record(z.string(), count),
-	resolved: z.record(z.string(), count)
-});
 
 // ---------------------------------------------------------------------------
 // Transport
@@ -247,44 +230,30 @@ export function getHindsightTime(
 	return get(`/users/${encodeURIComponent(user)}/time`, params, timeReportSchema);
 }
 
-/** Counts of Hindsight's review flags on the user, by category. Needs the `review:flags` scope. */
-export function getHindsightFlags(user: string): Promise<HindsightFlagCounts> {
-	return get(`/users/${encodeURIComponent(user)}/flags`, {}, flagsSchema);
-}
-
 /**
  * A project's Hindsight section for the review page and its checks: the time
  * up to `until`, the submission of the ship under review (to now when no ship
  * is pending). Null when the project links no Hindsight projects or Hindsight
- * isn't configured; never throws. Flag counts are fetched only when
- * `withFlags` is set.
+ * isn't configured; never throws.
  */
 export async function loadHindsightSection(
 	project: Project,
-	{ withFlags, until }: { withFlags: boolean; until?: string }
+	{ until }: { until?: string } = {}
 ): Promise<HindsightSection | null> {
 	const link = project.hindsight;
 	if (!link || !readsHindsight(project)) return null;
 	const user = link.userId ?? project.authorId;
 
 	try {
-		const [report, flags] = await Promise.all([
-			getHindsightTime(user, link.projects, { start: link.startDate, end: until }),
-			withFlags
-				? getHindsightFlags(user).catch((e) => {
-						// Error answers were logged as they arrived; log what never got one.
-						if (!(e instanceof HindsightError)) {
-							log.warn('flag counts unavailable', { error: String(e) });
-						}
-						return null;
-					})
-				: null
-		]);
+		const report = await getHindsightTime(user, link.projects, {
+			start: link.startDate,
+			end: until
+		});
 		log.debug('section loaded', {
 			effortSeconds: report.total.effortSeconds,
 			held: report.held
 		});
-		return { status: 'ok', report, flags };
+		return { status: 'ok', report };
 	} catch (e) {
 		// Error answers were logged as they arrived; log what never got one.
 		if (e instanceof HindsightError) {

@@ -103,7 +103,7 @@ export async function buildCaseFile(ctx: McpContext, subject: Subject) {
 				)
 			: Promise.resolve(null),
 		canSeeTime
-			? loadHindsightSection(project, { withFlags: true, until: pendingShip?.submittedAt })
+			? loadHindsightSection(project, { until: pendingShip?.submittedAt })
 			: Promise.resolve(null),
 		repo
 			? settle(
@@ -280,15 +280,12 @@ export async function buildCaseFile(ctx: McpContext, subject: Subject) {
 								unattendedHoursNotCounted: hours(hindsight.report.total.unattendedSeconds),
 								held: hindsight.report.held,
 								countingUntil: pendingShip?.submittedAt ?? 'now',
-								codeByYouPct: hindsight.report.total.codeByYouPct,
-								aiCodeKeptPct: hindsight.report.total.aiCodeKeptPct,
 								projects: hindsight.report.projects.map((p) =>
 									p.found
 										? `${p.name} ${hours(p.effortSeconds)}h`
 										: `${p.name}: no Hindsight project by this name`
 								),
-								countingFrom: project.hindsight.startDate ?? 'the last 366 days',
-								openFlags: hindsight.flags?.open
+								countingFrom: project.hindsight.startDate ?? 'the last 366 days'
 							};
 
 	let lapseSection: unknown = undefined;

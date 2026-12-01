@@ -25,20 +25,8 @@ export interface HindsightTimeReport {
 	userId: string;
 	/** Hindsight holds the account: its trust level is red (banned). */
 	held: boolean;
-	total: HindsightTime & {
-		/** Share of committed lines typed by hand, 0-100; null when no commit counted lines. */
-		codeByYouPct: number | null;
-		/** Share of agent-written lines still in the repo a week later, 0-100; null before any were checked. */
-		aiCodeKeptPct: number | null;
-		commits: number;
-	};
+	total: HindsightTime;
 	projects: HindsightProjectTime[];
-}
-
-/** Hindsight review flags on the author, counted by category. */
-export interface HindsightFlagCounts {
-	open: Record<string, number>;
-	resolved: Record<string, number>;
 }
 
 /**
@@ -46,11 +34,6 @@ export interface HindsightFlagCounts {
  * Hindsight projects or Sidekick has no Hindsight key.
  */
 export type HindsightSection =
-	| {
-			status: 'ok';
-			report: HindsightTimeReport;
-			/** Null unless the viewer can see heartbeats. */
-			flags: HindsightFlagCounts | null;
-	  }
+	| { status: 'ok'; report: HindsightTimeReport }
 	| { status: 'no_account' }
 	| { status: 'unavailable' };

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AlertTriangle, Asterisk, Bot, Eye, Hand, History } from 'lucide-svelte';
+	import { Asterisk, Bot, Eye, Hand, History } from 'lucide-svelte';
 	import type { HindsightSection } from '$lib/review/hindsight.js';
 
 	interface Props {
@@ -15,12 +15,6 @@
 		const m = Math.floor((seconds % 3600) / 60);
 		return m > 0 ? `${h}h ${m}m` : `${h}h`;
 	}
-
-	const report = $derived(section?.status === 'ok' ? section.report : null);
-	const flags = $derived(section?.status === 'ok' ? section.flags : null);
-	const openFlags = $derived(Object.entries(flags?.open ?? {}).filter(([, n]) => n > 0));
-	const missingProjects = $derived(report?.projects.filter((p) => !p.found) ?? []);
-	const foundProjects = $derived(report?.projects.filter((p) => p.found) ?? []);
 </script>
 
 <div
@@ -50,20 +44,8 @@
 		</p>
 	{:else if section.status === 'unavailable'}
 		<p class="text-sm text-text-tertiary tracking-[-0.3px]">Hindsight couldn't be loaded.</p>
-	{:else if report}
-		{#if missingProjects.length > 0}
-			<div
-				class="flex items-start gap-2 px-3 py-2 rounded-section bg-amber-400/10 border border-amber-400/40 text-xs text-amber-700 tracking-[-0.2px]"
-			>
-				<AlertTriangle size={14} class="shrink-0 mt-0.5" />
-				<span>
-					The author has no Hindsight project named {missingProjects
-						.map((p) => `“${p.name}”`)
-						.join(', ')}.
-				</span>
-			</div>
-		{/if}
-
+	{:else}
+		{@const total = section.report.total}
 		<div class="flex flex-col gap-3 w-full">
 			<div class="flex items-center justify-between w-full">
 				<div class="flex gap-2 items-center">
@@ -71,7 +53,7 @@
 					<span class="text-sm text-text-primary tracking-[-0.3px]">Effort</span>
 				</div>
 				<span class="font-bold text-sm text-text-primary tracking-[-0.3px]">
-					{fmt(report.total.effortSeconds)}
+					{fmt(total.effortSeconds)}
 				</span>
 			</div>
 			<div class="flex items-center justify-between w-full">
@@ -80,7 +62,7 @@
 					<span class="text-sm text-text-secondary tracking-[-0.3px]">Hands-on</span>
 				</div>
 				<span class="text-sm text-text-secondary tracking-[-0.3px]"
-					>{fmt(report.total.handsOnSeconds)}</span
+					>{fmt(total.handsOnSeconds)}</span
 				>
 			</div>
 			<div class="flex items-center justify-between w-full">
@@ -89,7 +71,7 @@
 					<span class="text-sm text-text-secondary tracking-[-0.3px]">Watching</span>
 				</div>
 				<span class="text-sm text-text-secondary tracking-[-0.3px]"
-					>{fmt(report.total.watchingSeconds)}</span
+					>{fmt(total.watchingSeconds)}</span
 				>
 			</div>
 			<div
@@ -101,51 +83,9 @@
 					<span class="text-sm text-text-tertiary tracking-[-0.3px]">Unattended (not counted)</span>
 				</div>
 				<span class="text-sm text-text-tertiary tracking-[-0.3px]"
-					>{fmt(report.total.unattendedSeconds)}</span
+					>{fmt(total.unattendedSeconds)}</span
 				>
 			</div>
 		</div>
-
-		{#if foundProjects.length > 1}
-			<div class="flex flex-col gap-1.5 pt-3 border-t border-border-card">
-				{#each foundProjects as project (project.name)}
-					<div class="flex items-center justify-between gap-3 text-xs tracking-[-0.2px]">
-						<span class="text-text-secondary truncate">{project.name}</span>
-						<span class="text-text-primary font-medium shrink-0">{fmt(project.effortSeconds)}</span>
-					</div>
-				{/each}
-			</div>
-		{/if}
-
-		<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-tertiary tracking-[-0.2px]">
-			{#if report.total.codeByYouPct !== null}
-				<span title="Share of the lines commits added that were typed by hand">
-					Typed by hand <span class="text-text-primary font-medium"
-						>{report.total.codeByYouPct}%</span
-					>
-				</span>
-			{/if}
-			{#if report.total.aiCodeKeptPct !== null}
-				<span title="Share of agent-written lines still in the repository a week later">
-					AI code kept <span class="text-text-primary font-medium"
-						>{report.total.aiCodeKeptPct}%</span
-					>
-				</span>
-			{/if}
-			<span>
-				Commits <span class="text-text-primary font-medium">{report.total.commits}</span>
-			</span>
-		</div>
-
-		{#if openFlags.length > 0}
-			<div class="flex flex-wrap items-center gap-1.5 text-xs tracking-[-0.2px]">
-				<span class="text-text-tertiary">Open flags</span>
-				{#each openFlags as [category, n] (category)}
-					<span class="px-1.5 py-0.5 rounded-tag bg-check-fail/10 text-check-fail font-medium">
-						{category} ×{n}
-					</span>
-				{/each}
-			</div>
-		{/if}
 	{/if}
 </div>
