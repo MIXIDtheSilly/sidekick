@@ -270,7 +270,10 @@ export async function loadHindsightSection(
 			getHindsightTime(user, link.projects, link.startDate),
 			withFlags
 				? getHindsightFlags(user).catch((e) => {
-						log.warn('flag counts unavailable', { error: String(e) });
+						// Error answers were logged as they arrived; log what never got one.
+						if (!(e instanceof HindsightError)) {
+							log.warn('flag counts unavailable', { error: String(e) });
+						}
 						return null;
 					})
 				: null
