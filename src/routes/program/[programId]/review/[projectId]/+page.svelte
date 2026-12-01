@@ -9,6 +9,7 @@
 	const log = createLogger('ReviewPage');
 	import UserCard from '$lib/components/ui/UserCard.svelte';
 	import HourBreakdown from '$lib/components/review/HourBreakdown.svelte';
+	import HindsightCard from '$lib/components/review/HindsightCard.svelte';
 	import ProjectCard from '$lib/components/review/ProjectCard.svelte';
 	import CheckList from '$lib/components/review/CheckList.svelte';
 	import Timeline from '$lib/components/review/Timeline.svelte';
@@ -112,6 +113,7 @@
 	});
 
 	let hackatime = $state<Awaited<typeof data.hackatimeData> | null>(null);
+	let hindsight = $state<Awaited<typeof data.hindsightData> | null>(null);
 	let airtable = $state<Awaited<typeof data.airtableData> | null>(null);
 	let github = $state<Awaited<typeof data.githubData> | null>(null);
 	let lapse = $state<Awaited<typeof data.lapseData> | null>(null);
@@ -123,6 +125,12 @@
 		hackatime = null;
 		data.hackatimeData.then((v) => {
 			hackatime = v;
+		});
+	});
+	$effect(() => {
+		hindsight = null;
+		data.hindsightData.then((v) => {
+			hindsight = v;
 		});
 	});
 	$effect(() => {
@@ -160,6 +168,28 @@
 		data.userNoteData.then((v) => {
 			userNote = v;
 		});
+	});
+
+	// The time the hour breakdown starts from: Hindsight's Effort when Hindsight
+	// has the author's time (it already leaves unattended agent time out, so it
+	// has no AI or browser deductions), otherwise Hackatime's. Matches check AT1.
+	const hindsightReport = $derived(hindsight?.status === 'ok' ? hindsight.report : null);
+	const trackedTimeLoading = $derived(
+		data.readsHindsight
+			? hindsight === null || (hindsightReport === null && hackatime === null)
+			: hackatime === null
+	);
+	const trackedTime = $derived.by(() => {
+		if (hindsightReport) {
+			return {
+				totalSeconds: hindsightReport.total.effortSeconds,
+				aiSeconds: 0,
+				browserSeconds: 0,
+				aiAndBrowserSeconds: 0,
+				truncated: false
+			};
+		}
+		return hackatime?.hackatime ?? null;
 	});
 
 	async function handleSaveUserNote(note: string): Promise<boolean> {
@@ -393,10 +423,10 @@
 			.reduce((max, s) => Math.max(max, s.hoursSubmitted), 0);
 		// Some programs (e.g. Beest) don't report claimed hours on pending ships
 		// and send 0 — treat the claim as unknown rather than "0 new hours", and
-		// estimate from Hackatime time minus what approved ships already covered.
+		// estimate from tracked time minus what approved ships already covered.
 		if (data.pendingShip.hoursSubmitted <= 0) {
-			if (lastApprovedCumulative <= 0 || !hackatime?.hackatime) return undefined;
-			return Math.max(0, hackatime.hackatime.totalSeconds / 3600 - lastApprovedCumulative);
+			if (lastApprovedCumulative <= 0 || !trackedTime) return undefined;
+			return Math.max(0, trackedTime.totalSeconds / 3600 - lastApprovedCumulative);
 		}
 		return Math.max(0, data.pendingShip.hoursSubmitted - lastApprovedCumulative);
 	});
@@ -422,20 +452,20 @@
 
 	const remainingHours = $derived.by(() => {
 		const delta = shippedDeltaHours;
-		if (!hackatime?.hackatime) return delta ?? 0;
-		const ht = hackatime.hackatime;
-		const totalH = ht.totalSeconds / 3600;
+		const time = trackedTime;
+		if (!time) return delta ?? 0;
+		const totalH = time.totalSeconds / 3600;
 		const baseH = delta != null ? Math.min(totalH, delta) : totalH;
 		// AI deduction: full exclusion, 2/3 (keep 1/3), or none. Browser deduction is
 		// incremental over any AI removal so the two never double-count their overlap.
 		const aiExcludedSeconds = excludeAi
-			? ht.aiSeconds
+			? time.aiSeconds
 			: partialAi
-				? Math.round(ht.aiSeconds * (2 / 3))
+				? Math.round(time.aiSeconds * (2 / 3))
 				: 0;
 		const anyAiExcluded = excludeAi || partialAi;
 		const browserExcludedSeconds = excludeBrowsers
-			? Math.max(0, anyAiExcluded ? ht.aiAndBrowserSeconds - ht.aiSeconds : ht.browserSeconds)
+			? Math.max(0, anyAiExcluded ? time.aiAndBrowserSeconds - time.aiSeconds : time.browserSeconds)
 			: 0;
 		const excludedSeconds = aiExcludedSeconds + browserExcludedSeconds;
 		const exclRatio = totalH > 0 ? excludedSeconds / 3600 / totalH : 0;
@@ -458,6 +488,7 @@
 			demoUrl: data.project.demoUrl ?? null,
 			codeUrl: data.project.codeUrl,
 			hackatimeProjectKeys: data.project.hackatimeProjectKeys,
+			hindsightProjects: data.project.hindsight?.projects ?? [],
 			tags: normalizeTags(data.project.tags)
 		},
 		author: {
@@ -486,6 +517,7 @@
 					projectBreakdown: hackatime.projectBreakdown
 				}
 			: null,
+		hindsight: hindsightReport,
 		github: github
 			? {
 					isPublic: github.githubIsPublic,
@@ -847,13 +879,16 @@
 					canEditNote={data.canReview}
 					onSaveNote={handleSaveUserNote}
 				/>
+				{#if data.readsHindsight}
+					<HindsightCard section={hindsight} />
+				{/if}
 				<HourBreakdown
-					aggregatedSeconds={hackatime?.hackatime?.totalSeconds ?? 0}
-					truncated={hackatime?.hackatime?.truncated ?? false}
+					aggregatedSeconds={trackedTime?.totalSeconds ?? 0}
+					truncated={trackedTime?.truncated ?? false}
 					shippedHours={shippedDeltaHours}
-					aiSeconds={hackatime?.hackatime?.aiSeconds ?? 0}
-					browserSeconds={hackatime?.hackatime?.browserSeconds ?? 0}
-					aiAndBrowserSeconds={hackatime?.hackatime?.aiAndBrowserSeconds ?? 0}
+					aiSeconds={trackedTime?.aiSeconds ?? 0}
+					browserSeconds={trackedTime?.browserSeconds ?? 0}
+					aiAndBrowserSeconds={trackedTime?.aiAndBrowserSeconds ?? 0}
 					previousShips={(airtable?.airtableRecords ?? [])
 						.filter((r) => isExternalPreviousRecord(r))
 						.map((r) => ({
@@ -867,7 +902,7 @@
 					bind:partialAi
 					bind:excludeBrowsers
 					bind:uncountedShips={uncountedAirtableShips}
-					loading={!hackatime}
+					loading={trackedTimeLoading}
 					class="flex-1"
 				/>
 			</div>
