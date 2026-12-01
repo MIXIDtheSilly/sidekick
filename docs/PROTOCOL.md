@@ -132,7 +132,7 @@ If your participants track their time with Hindsight, send `hindsight` and Sidek
 | `userId`    | `string`   | No       | Hindsight user - Slack ID, HCA ID, Hindsight user ID or username. If omitted, Sidekick uses `authorId`. |
 | `startDate` | `string`   | No       | ISO date (`YYYY-MM-DD`). When set, only time on or after this date counts, as with `hackatimeStartDate`. Omit to count the last 366 days. |
 
-Hindsight's time is **Effort**: Hands-on (typing, prompting) plus Watching (an agent working while the author follows along). Time agents spend unattended is shown to reviewers but never counted. When Hindsight has the author's time, the review page's hour breakdown and Sidekick's checks start from Effort; otherwise they use Hackatime. Reviewers also see whether Hindsight has put the account on hold, and whether the figures can still change because a device has yet to upload.
+Hindsight's time is **Effort**: Hands-on (typing, prompting) plus Watching (an agent working while the author follows along). Time agents spend unattended is shown to reviewers but never counted. Sidekick counts the time up to the submission of the ship under review. When Hindsight has the author's time, the review page's hour breakdown and Sidekick's checks start from Effort; otherwise they use Hackatime.
 
 #### Project Tags
 

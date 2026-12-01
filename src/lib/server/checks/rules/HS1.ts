@@ -1,10 +1,11 @@
 import type { CheckDefinition } from '../types.js';
 
+// Hindsight holds an account exactly when its trust level is red (banned).
 export const HS1: CheckDefinition = {
 	id: 'HS1',
 	family: 'hindsight',
-	description: 'Not on hold in Hindsight',
-	severity: 'fail',
+	description: 'Not Hindsight banned',
+	severity: 'critical',
 	async evaluate(ctx) {
 		if (!ctx.hindsight) {
 			return {
@@ -17,14 +18,14 @@ export const HS1: CheckDefinition = {
 		if (ctx.hindsight.held) {
 			return {
 				pass: false,
-				summary: 'User is on hold for review in Hindsight',
+				summary: 'User Hindsight trust level is red (banned)',
 				details: { userId: ctx.hindsight.userId, held: true }
 			};
 		}
 
 		return {
 			pass: true,
-			summary: 'User is not on hold in Hindsight',
+			summary: 'User is not banned on Hindsight',
 			details: { userId: ctx.hindsight.userId, held: false }
 		};
 	}

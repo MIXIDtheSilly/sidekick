@@ -23,10 +23,8 @@ export interface HindsightProjectTime extends HindsightTime {
 export interface HindsightTimeReport {
 	/** The author's Hindsight user id. */
 	userId: string;
-	/** The account is on hold for review on Hindsight. */
+	/** Hindsight holds the account: its trust level is red (banned). */
 	held: boolean;
-	/** True once no late upload can change the window's time any more. */
-	final: boolean;
 	total: HindsightTime & {
 		/** Share of committed lines typed by hand, 0-100; null when no commit counted lines. */
 		codeByYouPct: number | null;

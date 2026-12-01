@@ -65,7 +65,6 @@ const timeReportSchema = z
 	.object({
 		user_id: z.string(),
 		held: z.boolean(),
-		final: z.boolean(),
 		total: z.object({
 			...timeFigures,
 			code_by_you_pct: percent,
@@ -78,7 +77,6 @@ const timeReportSchema = z
 		(r): HindsightTimeReport => ({
 			userId: r.user_id,
 			held: r.held,
-			final: r.final,
 			total: {
 				...toTime(r.total),
 				codeByYouPct: r.total.code_by_you_pct,
@@ -232,18 +230,20 @@ async function get<T>(
 // ---------------------------------------------------------------------------
 
 /**
- * The user's time on the given projects since `startDate` (YYYY-MM-DD), or
- * over the last 366 days without one. `user` is a Slack ID, HCA ID, Hindsight
- * user id or username. Throws a HindsightError with status 404 when no
- * Hindsight account matches. Needs the `review:time` scope.
+ * The user's time on the given projects from `start` (a YYYY-MM-DD date) to
+ * `end` (an RFC 3339 time). Without `end` the window runs to now; without
+ * `start` it covers the 366 days before `end`. `user` is a Slack ID, HCA ID,
+ * Hindsight user id or username. Throws a HindsightError with status 404 when
+ * no Hindsight account matches. Needs the `review:time` scope.
  */
 export function getHindsightTime(
 	user: string,
 	projects: string[],
-	startDate?: string
+	{ start, end }: { start?: string; end?: string } = {}
 ): Promise<HindsightTimeReport> {
 	const params: Record<string, string> = { projects: projects.join(',') };
-	if (startDate) params.start = startDate;
+	if (start) params.start = start;
+	if (end) params.end = end;
 	return get(`/users/${encodeURIComponent(user)}/time`, params, timeReportSchema);
 }
 
@@ -253,13 +253,15 @@ export function getHindsightFlags(user: string): Promise<HindsightFlagCounts> {
 }
 
 /**
- * A project's Hindsight section for the review page and its checks. Null
- * when the project links no Hindsight projects or Hindsight isn't configured;
- * never throws. Flag counts are fetched only when `withFlags` is set.
+ * A project's Hindsight section for the review page and its checks: the time
+ * up to `until`, the submission of the ship under review (to now when no ship
+ * is pending). Null when the project links no Hindsight projects or Hindsight
+ * isn't configured; never throws. Flag counts are fetched only when
+ * `withFlags` is set.
  */
 export async function loadHindsightSection(
 	project: Project,
-	{ withFlags }: { withFlags: boolean }
+	{ withFlags, until }: { withFlags: boolean; until?: string }
 ): Promise<HindsightSection | null> {
 	const link = project.hindsight;
 	if (!link || !readsHindsight(project)) return null;
@@ -267,7 +269,7 @@ export async function loadHindsightSection(
 
 	try {
 		const [report, flags] = await Promise.all([
-			getHindsightTime(user, link.projects, link.startDate),
+			getHindsightTime(user, link.projects, { start: link.startDate, end: until }),
 			withFlags
 				? getHindsightFlags(user).catch((e) => {
 						// Error answers were logged as they arrived; log what never got one.
@@ -280,8 +282,7 @@ export async function loadHindsightSection(
 		]);
 		log.debug('section loaded', {
 			effortSeconds: report.total.effortSeconds,
-			held: report.held,
-			final: report.final
+			held: report.held
 		});
 		return { status: 'ok', report, flags };
 	} catch (e) {

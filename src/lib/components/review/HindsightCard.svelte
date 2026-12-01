@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AlertTriangle, Asterisk, Bot, Eye, Hand, History, ShieldAlert } from 'lucide-svelte';
+	import { AlertTriangle, Asterisk, Bot, Eye, Hand, History } from 'lucide-svelte';
 	import type { HindsightSection } from '$lib/review/hindsight.js';
 
 	interface Props {
@@ -26,32 +26,9 @@
 <div
 	class="border border-border-card rounded-card shadow-card p-8 max-md:p-4 flex flex-col gap-4 {className}"
 >
-	<div class="flex items-center justify-between w-full gap-2">
-		<div class="flex gap-2 items-center">
-			<History size={14} class="text-text-primary" />
-			<span class="font-bold text-[15px] text-text-primary tracking-[-0.4px]">Hindsight</span>
-		</div>
-		{#if report}
-			<div class="flex items-center gap-1.5">
-				{#if report.held}
-					<span
-						class="flex items-center gap-1 px-2 py-0.5 rounded-tag text-xs font-medium bg-check-fail/10 text-check-fail"
-						title="Hindsight put this account on hold for review"
-					>
-						<ShieldAlert size={12} />
-						On hold
-					</span>
-				{/if}
-				{#if !report.final}
-					<span
-						class="px-2 py-0.5 rounded-tag text-xs font-medium bg-amber-400/10 text-amber-700"
-						title="A device may still upload time from this window, so these figures can still change"
-					>
-						Still settling
-					</span>
-				{/if}
-			</div>
-		{/if}
+	<div class="flex gap-2 items-center">
+		<History size={14} class="text-text-primary" />
+		<span class="font-bold text-[15px] text-text-primary tracking-[-0.4px]">Hindsight</span>
 	</div>
 
 	{#if section === null}

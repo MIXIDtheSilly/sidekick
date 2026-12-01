@@ -102,7 +102,9 @@ export async function buildCaseFile(ctx: McpContext, subject: Subject) {
 					])
 				)
 			: Promise.resolve(null),
-		canSeeTime ? loadHindsightSection(project, { withFlags: true }) : Promise.resolve(null),
+		canSeeTime
+			? loadHindsightSection(project, { withFlags: true, until: pendingShip?.submittedAt })
+			: Promise.resolve(null),
 		repo
 			? settle(
 					'GitHub',
@@ -277,7 +279,7 @@ export async function buildCaseFile(ctx: McpContext, subject: Subject) {
 								watchingHours: hours(hindsight.report.total.watchingSeconds),
 								unattendedHoursNotCounted: hours(hindsight.report.total.unattendedSeconds),
 								held: hindsight.report.held,
-								final: hindsight.report.final,
+								countingUntil: pendingShip?.submittedAt ?? 'now',
 								codeByYouPct: hindsight.report.total.codeByYouPct,
 								aiCodeKeptPct: hindsight.report.total.aiCodeKeptPct,
 								projects: hindsight.report.projects.map((p) =>
