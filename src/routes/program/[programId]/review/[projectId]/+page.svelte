@@ -19,6 +19,7 @@
 	import AirtableApprovalWarning from '$lib/components/review/AirtableApprovalWarning.svelte';
 	import type { AirtableMatch } from '$lib/review/airtable.js';
 	import HackatimeViewer from '$lib/components/review/HackatimeViewer.svelte';
+	import HindsightViewer from '$lib/components/review/HindsightViewer.svelte';
 	import OtherProjects from '$lib/components/review/OtherProjects.svelte';
 	import ProjectTags from '$lib/components/review/ProjectTags.svelte';
 	import ReviewViewers from '$lib/components/review/ReviewViewers.svelte';
@@ -191,6 +192,19 @@
 		}
 		return hackatime?.hackatime ?? null;
 	});
+
+	// The heartbeat column holds the Hackatime viewer, Hindsight's, or both.
+	const showsHackatimeViewer = $derived(
+		!!data.hackatimeUser && data.project.hackatimeProjectKeys.length > 0
+	);
+	// The day both viewers open on: the pending ship's, in the author's zone.
+	const submissionDate = $derived(
+		data.pendingShip?.submittedAt
+			? new Date(data.pendingShip.submittedAt).toLocaleDateString('sv-SE', {
+					timeZone: data.authorTimezone
+				})
+			: undefined
+	);
 
 	async function handleSaveUserNote(note: string): Promise<boolean> {
 		log.info('Saving user note', { userId: data.project.authorId, cleared: !note });
@@ -1074,34 +1088,47 @@
 				</div>
 			{/if}
 
-			{#if data.hackatimeUser && data.project.hackatimeProjectKeys.length > 0}
-				<!-- With only estimates, the card takes the GitHub column's 32rem
-				     instead of sizing the row, and scrolls inside (see the multi wrapper). -->
-				<div
-					class={data.canViewHeartbeats ? '' : 'relative min-h-[32rem]'}
-					style="grid-area: heartbeats"
-				>
-					{#if data.canViewHeartbeats}
-						<!-- The header has no room for it on mobile. -->
-						<FraudReviewBadge review={data.fraudReview} compact class="md:hidden mb-2" />
+			{#if showsHackatimeViewer || data.readsHindsight}
+				<div class="flex flex-col gap-4" style="grid-area: heartbeats">
+					{#if showsHackatimeViewer && data.hackatimeUser}
+						<!-- With only estimates, the card takes the GitHub column's 32rem
+						     instead of sizing the row, and scrolls inside (see the multi wrapper). -->
+						<div class={data.canViewHeartbeats ? '' : 'relative flex-1 min-h-[32rem]'}>
+							{#if data.canViewHeartbeats}
+								<!-- The header has no room for it on mobile. -->
+								<FraudReviewBadge review={data.fraudReview} compact class="md:hidden mb-2" />
+							{/if}
+							<HackatimeViewer
+								class={data.canViewHeartbeats ? '' : 'absolute inset-0'}
+								hackatimeUser={data.hackatimeUser}
+								hackatimeProjectKeys={data.project.hackatimeProjectKeys}
+								programId={data.program.id}
+								canViewHeartbeats={data.canViewHeartbeats}
+								defaultDate={submissionDate}
+								projectBreakdown={hackatime?.projectBreakdown ?? []}
+								markers={reviewMarkers}
+								authorTimezone={data.authorTimezone}
+								hackatimeStartDate={data.project.hackatimeStartDate}
+								{commitAuthorFilter}
+							/>
+						</div>
 					{/if}
-					<HackatimeViewer
-						class={data.canViewHeartbeats ? '' : 'absolute inset-0'}
-						hackatimeUser={data.hackatimeUser}
-						hackatimeProjectKeys={data.project.hackatimeProjectKeys}
-						programId={data.program.id}
-						canViewHeartbeats={data.canViewHeartbeats}
-						defaultDate={data.pendingShip?.submittedAt
-							? new Date(data.pendingShip.submittedAt).toLocaleDateString('sv-SE', {
-									timeZone: data.authorTimezone
-								})
-							: undefined}
-						projectBreakdown={hackatime?.projectBreakdown ?? []}
-						markers={reviewMarkers}
-						authorTimezone={data.authorTimezone}
-						hackatimeStartDate={data.project.hackatimeStartDate}
-						{commitAuthorFilter}
-					/>
+					{#if data.readsHindsight && data.project.hindsight}
+						<!-- Sized like Hackatime's estimates card: it takes the row's height
+						     and scrolls inside. -->
+						<div class="relative flex-1 min-h-[32rem]">
+							<HindsightViewer
+								class="absolute inset-0"
+								programId={data.program.id}
+								projectId={data.project.id}
+								projects={data.project.hindsight.projects}
+								authorTimezone={data.authorTimezone}
+								startDate={data.project.hindsight.startDate}
+								defaultDate={submissionDate}
+								markers={reviewMarkers}
+							/>
+						</div>
+					{/if}
 				</div>
 			{/if}
 		</div>

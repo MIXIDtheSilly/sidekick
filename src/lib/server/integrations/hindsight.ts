@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createLogger } from '../logger.js';
 import type { Project } from '../protocol/types.js';
 import type {
+	HindsightDay,
 	HindsightSection,
 	HindsightTime,
 	HindsightTimeReport
@@ -15,6 +16,8 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [1000, 3000];
 const MAX_RETRY_AFTER_MS = 10_000;
 const CACHE_MAX_ENTRIES = 500;
+// The day list's window. The longest Hindsight answers is 366 days.
+const DAY_LIST_DAYS = 365;
 
 /** Hindsight answered with an error status; `message` is Hindsight's own explanation. */
 export class HindsightError extends Error {
@@ -73,6 +76,33 @@ const timeReportSchema = z
 			total: toTime(r.total),
 			projects: r.projects.map((p) => ({ name: p.name, found: p.found, ...toTime(p) }))
 		})
+	);
+
+// Time outside any named project comes back with a null name.
+const projectName = z.string().nullable();
+const daysSchema = z
+	.object({
+		buckets: z.array(
+			z.object({
+				date: z.string(),
+				total: z.object(timeFigures),
+				projects: z.array(
+					z.object({
+						name: projectName,
+						...timeFigures,
+						// Left out when there are none, and by servers that predate it.
+						languages: z.record(z.string(), count).default({})
+					})
+				)
+			})
+		)
+	})
+	.transform((r) =>
+		r.buckets.map((b) => ({
+			date: b.date,
+			total: toTime(b.total),
+			projects: b.projects.map((p) => ({ name: p.name, ...toTime(p), languages: p.languages }))
+		}))
 	);
 
 // ---------------------------------------------------------------------------
@@ -231,6 +261,23 @@ export function getHindsightTime(
 }
 
 /**
+ * The user's time on the given projects day by day from `start` (a YYYY-MM-DD
+ * date) to now, the days being the IANA zone `tz`'s. Needs the
+ * `review:timeline` scope.
+ */
+export function getHindsightDays(
+	user: string,
+	projects: string[],
+	{ start, tz }: { start: string; tz: string }
+): Promise<z.output<typeof daysSchema>> {
+	return get(
+		`/users/${encodeURIComponent(user)}/days`,
+		{ projects: projects.join(','), granularity: 'day', start, tz },
+		daysSchema
+	);
+}
+
+/**
  * A project's Hindsight section for the review page and its checks: the time
  * up to `until`, the submission of the ship under review (to now when no ship
  * is pending). Null when the project links no Hindsight projects or Hindsight
@@ -262,4 +309,28 @@ export async function loadHindsightSection(
 		log.error('loading time failed', e);
 		return { status: 'unavailable' };
 	}
+}
+
+/**
+ * A project's time day by day over the last year, up to now, the days being
+ * the IANA zone `tz`'s and the projects those the program links. Null when the
+ * project links none or Hindsight isn't configured. Throws a HindsightError
+ * when Hindsight refuses, with status 404 when no account matches the author.
+ */
+export async function loadHindsightDays(
+	project: Project,
+	tz: string
+): Promise<HindsightDay[] | null> {
+	const link = project.hindsight;
+	if (!link || !readsHindsight(project)) return null;
+	// A date rather than a time, so the same day asks the same question.
+	const start = new Date(Date.now() - DAY_LIST_DAYS * 86_400_000).toISOString().slice(0, 10);
+	const user = link.userId ?? project.authorId;
+	const days = await getHindsightDays(user, link.projects, { start, tz });
+
+	// Hindsight already narrows to the linked projects; this drops unnamed time.
+	return days.map((d) => ({
+		...d,
+		projects: d.projects.filter((p): p is typeof p & { name: string } => p.name !== null)
+	}));
 }

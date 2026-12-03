@@ -37,3 +37,15 @@ export type HindsightSection =
 	| { status: 'ok'; report: HindsightTimeReport }
 	| { status: 'no_account' }
 	| { status: 'unavailable' };
+
+/** One day of the author's time, in their zone. */
+export interface HindsightDay {
+	/** YYYY-MM-DD. */
+	date: string;
+	total: HindsightTime;
+	projects: (HindsightTime & {
+		name: string;
+		/** Estimated seconds of effort per language. */
+		languages: Record<string, number>;
+	})[];
+}
